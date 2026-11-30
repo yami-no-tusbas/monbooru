@@ -118,8 +118,9 @@ func TestSuggest_AnAliasRowWritesItsTag(t *testing.T) {
 	for _, path := range []string{
 		"/internal/search/suggest?q=shrine",
 		"/internal/search/suggest?q=-shrine",
-		"/internal/search/suggest?q=general:shrine",
-		"/internal/search/suggest?q=system:general:shrine",
+		"/internal/search/suggest?q=character:shrine",
+		"/internal/search/suggest?q=system:character:shrine",
+
 		"/internal/tags/suggest?tag=shrine",
 		"/internal/tags/suggest?tag=general:shrine",
 		"/internal/tags/suggest?canonical_id=shrine",
@@ -133,11 +134,21 @@ func TestSuggest_AnAliasRowWritesItsTag(t *testing.T) {
 	}
 	for _, path := range []string{
 		"/internal/search/suggest?q=character:hakurei_reimu+shrine",
+		"/internal/search/suggest?q=general:shrine",
+		"/internal/search/suggest?q=system:general:shrine",
 		"/internal/tags/suggest?name=shrine",
 	} {
 		wantNotIn(t, do(srv, "GET", path).Body.String(), "hakurei_reimu")
 	}
 	wantNotIn(t, do(srv, "GET", "/internal/search/suggest?q=hakurei").Body.String(), "→")
+
+	generalTag := mustTag(t, cx.TagSvc, "companion", cx.GeneralCategoryID)
+	mustAddTag(t, cx.TagSvc, id, generalTag.ID, false, nil)
+	if _, err := cx.TagSvc.CreateAlias("sidekick", cx.GeneralCategoryID, generalTag.ID); err != nil {
+		t.Fatal(err)
+	}
+	body := do(srv, "GET", "/internal/search/suggest?q=general:side").Body.String()
+	wantIn(t, body, `data-tag-name="general:companion"`)
 }
 
 func TestLabelSuggest_CaseBoundary(t *testing.T) {
@@ -206,5 +217,75 @@ func TestTagSuggest_LogsAFailedRead(t *testing.T) {
 	do(srv, "GET", tagSuggestRoute+"?tag=artist:us")
 	if !strings.Contains(buf.String(), "tag suggest:") {
 		t.Errorf("the failed read left no line: %q", buf.String())
+	}
+}
+
+func TestSearchSuggestScopesAliasesByCanonicalCategory(t *testing.T) {
+	srv := newTestServer(t)
+	svc := srv.tagSvc()
+	first := insertBareImage(t, srv, "first.png", "png", "first")
+	second := insertBareImage(t, srv, "second.png", "png", "second")
+	archived := insertBareImage(t, srv, "archived.png", "png", "archived")
+	mustExec(t, srv.db().Write, "UPDATE images SET is_inbox = 1 WHERE id IN (?, ?)", first, second)
+	mustExec(t, srv.db().Write, "UPDATE images SET is_inbox = 0 WHERE id = ?", archived)
+
+	rowPattern := regexp.MustCompile(`(?s)data-tag-name="([^"]+)"[^>]*>.*?<span class="suggest-count">([0-9]+)</span>`)
+	meta := categoryIDByName(t, srv, "meta")
+	for _, category := range []string{"copyright", "character", "artist"} {
+		t.Run(category, func(t *testing.T) {
+			catID := categoryIDByName(t, srv, category)
+			popular := mustTag(t, svc, "popular", catID)
+			for _, id := range []int64{first, second, archived} {
+				mustAddTag(t, svc, id, popular.ID, false, nil)
+			}
+			inboxOnly := mustTag(t, svc, "inbox_only", catID)
+			mustAddTag(t, svc, first, inboxOnly.ID, false, nil)
+			archivedOnly := mustTag(t, svc, "archived_only", catID)
+			mustAddTag(t, svc, archived, archivedOnly.ID, false, nil)
+			if _, err := svc.CreateAlias(category+"_lookup", meta, popular.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			// More out-of-category aliases than either candidate limit.
+			for i := 0; i < 26; i++ {
+				name := fmt.Sprintf("%s_noise_%02d", category, i)
+				tag := mustTag(t, svc, name, meta)
+				for _, id := range []int64{first, second, archived} {
+					mustAddTag(t, svc, id, tag.ID, false, nil)
+				}
+				if _, err := svc.CreateAlias(name, catID, tag.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			for _, tc := range []struct {
+				query      string
+				want       []string
+				wantCounts []string
+			}{
+				{category + ":", []string{"popular", "archived_only", "inbox_only"}, []string{"3", "1", "1"}},
+				{"inbox:true " + category + ":", []string{"popular", "inbox_only"}, []string{"2", "1"}},
+				{category + ":lookup", []string{"popular"}, []string{"3"}},
+				{"inbox:true " + category + ":" + category + "_l", []string{"popular"}, []string{"2"}},
+			} {
+				body := do(srv, "GET", "/internal/search/suggest?q="+url.QueryEscape(tc.query)).Body.String()
+				rows := rowPattern.FindAllStringSubmatch(body, -1)
+				if len(rows) != len(tc.want) {
+					t.Errorf("%q returned %d suggestions, want %d: %s", tc.query, len(rows), len(tc.want), body)
+					continue
+				}
+				for i, row := range rows {
+					if want := category + ":" + tc.want[i]; row[1] != want {
+						t.Errorf("%q row %d = %q, want %q", tc.query, i, row[1], want)
+					}
+					if row[2] != tc.wantCounts[i] {
+						t.Errorf("%q row %d count = %s, want %s", tc.query, i, row[2], tc.wantCounts[i])
+					}
+				}
+				if len(tc.want) == 1 {
+					wantIn(t, body, category+"_lookup →")
+				}
+			}
+		})
 	}
 }

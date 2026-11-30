@@ -73,7 +73,7 @@ func (s *Service) RelatedImages(imageID int64, limit int, excluded []int64) ([]m
 
 // categoryName narrows the suggestions to one category; "" takes every one.
 func (s *Service) SuggestTags(prefix, categoryName string, limit int) ([]models.Tag, error) {
-	return SuggestUsageRanked(s.db, prefix, categoryName, false, limit)
+	return suggestUsageRanked(s.db, prefix, categoryName, false, false, limit)
 }
 
 // Only a real category splits the word: "nier:automata" is one tag name.
@@ -97,7 +97,7 @@ func QualifySuggestions(ts []models.Tag, typedCategory string, spellOut map[stri
 	for i := range ts {
 		t := &ts[i]
 		switch {
-		case typedCategory != "" && t.ViaAlias == "":
+		case typedCategory != "" && t.CategoryName == typedCategory:
 			t.Name = typedCategory + ":" + t.Name
 		case t.CategoryName != "" && (t.CategoryName != "general" || spellOut[t.Name]):
 			t.Name = t.CategoryName + ":" + t.Name
@@ -108,7 +108,13 @@ func QualifySuggestions(ts []models.Tag, typedCategory string, spellOut map[stri
 const AliasMatchFrom = `tags a INDEXED BY idx_tags_alias_canonical
 	CROSS JOIN tags c ON c.id = a.canonical_tag_id`
 
-func SuggestUsageRanked(database *db.DB, prefix, categoryName string, requireUsage bool, limit int) ([]models.Tag, error) {
+// SuggestUsageRanked returns used tags for the search bar. A category
+// constrains the canonical tag, including matches through an alias.
+func SuggestUsageRanked(database *db.DB, prefix, categoryName string, limit int) ([]models.Tag, error) {
+	return suggestUsageRanked(database, prefix, categoryName, true, true, limit)
+}
+
+func suggestUsageRanked(database *db.DB, prefix, categoryName string, requireUsage, canonicalAliasCategory bool, limit int) ([]models.Tag, error) {
 	prefix = db.EscapeLike(NormalizeTagName(prefix))
 	// Ranked on tags alone so idx_tags_active_usage can stop at the
 	// limit; with the category join the planner drives from
@@ -151,6 +157,9 @@ func SuggestUsageRanked(database *db.DB, prefix, categoryName string, requireUsa
 	if categoryName != "" {
 		catClause = "AND category_id = (SELECT id FROM tag_categories WHERE name = ?)"
 		aliasCatClause = "AND a.category_id = (SELECT id FROM tag_categories WHERE name = ?)"
+		if canonicalAliasCategory {
+			aliasCatClause = "AND c.category_id = (SELECT id FROM tag_categories WHERE name = ?)"
+		}
 		catArgs = []any{categoryName}
 	}
 

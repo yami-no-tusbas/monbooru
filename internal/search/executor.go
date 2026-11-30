@@ -1099,7 +1099,7 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	prefix = tags.NormalizeTagName(prefix)
 	// With no context the combination count is the global usage count.
 	if expr == nil {
-		return tags.SuggestUsageRanked(database, prefix, categoryName, true, limit)
+		return tags.SuggestUsageRanked(database, prefix, categoryName, limit)
 	}
 
 	where, args, hasMissingFilter := buildWhereDB(expr, src)
@@ -1164,7 +1164,7 @@ func SuggestTagsWithFilter(src Source, expr Expr, prefix, categoryName string, l
 	catArgs := []any{}
 	if categoryName != "" {
 		catClause = "AND category_id = (SELECT id FROM tag_categories WHERE name = ?)"
-		aliasCatClause = "AND a.category_id = (SELECT id FROM tag_categories WHERE name = ?)"
+		aliasCatClause = "AND c.category_id = (SELECT id FROM tag_categories WHERE name = ?)"
 		catArgs = []any{categoryName}
 	}
 

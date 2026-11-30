@@ -1,6 +1,13 @@
 .tag-blacklist-trigger {
   opacity: 0;
   padding-inline: .35em;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .tag-entry:has(.tag-blacklist-trigger):has(.tag-entry-remove) {
+    padding-inline-end: calc(var(--row-inset-end) + 1.6rem);
+  }
 }
 
 .tag-entry:hover .tag-blacklist-trigger,

@@ -787,6 +787,225 @@
  },
  "openapi": "3.0.3",
  "paths": {
+  "/api/v1/blacklist": {
+   "get": {
+    "operationId": "blacklistOptions",
+    "parameters": [
+     {
+      "description": "One literal tag",
+      "in": "query",
+      "name": "tag",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "global_present": {
+           "type": "boolean"
+          },
+          "sites": {
+           "items": {
+            "properties": {
+             "active_watches": {
+              "type": "integer"
+             },
+             "id": {
+              "type": "string"
+             },
+             "last_reached": {
+              "description": "Omitted if never reached in this process",
+              "format": "date-time",
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "present": {
+              "type": "boolean"
+             },
+             "rule_count": {
+              "type": "integer"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Global membership and configured download sites"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid tag"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "unauthorized: no bearer token, or one that matches none"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "insufficient_scope: the token lacks the scope this operation needs"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "api_disabled: no API token exists yet"
+     }
+    },
+    "summary": "Read blacklist options for one tag"
+   },
+   "post": {
+    "operationId": "addBlacklistTag",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "global": {
+          "type": "boolean"
+         },
+         "sites": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "tag": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "tag"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "added": {
+           "items": {
+            "type": "string"
+           },
+           "type": "array"
+          },
+          "present": {
+           "items": {
+            "type": "string"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Lists the request changed and lists where the rule was already present"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid tag or selection"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "unauthorized: no bearer token, or one that matches none"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "insufficient_scope: the token lacks the scope this operation needs"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "JSON body exceeds 1 MiB"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Configuration could not be saved"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "api_disabled: no API token exists yet"
+     }
+    },
+    "summary": "Add one tag to selected blacklists"
+   }
+  },
   "/api/v1/docs": {
    "get": {
     "operationId": "docs",

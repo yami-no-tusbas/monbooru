@@ -2,6 +2,7 @@ package fsx
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -71,6 +72,34 @@ func TestWriteAtomicReplacesTheTarget(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Errorf("directory holds %d files, want only the target", len(entries))
+	}
+}
+
+func TestReplaceKeepsAnOpenReader(t *testing.T) {
+	dir := t.TempDir()
+	work := filepath.Join(dir, "work")
+	if err := os.Mkdir(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	current, staged := filepath.Join(dir, "live.jpg"), filepath.Join(work, "staged.jpg")
+	for path, body := range map[string]string{current: "old preview", staged: "new preview"} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, err := OpenReplaceable(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if err := Replace(staged, current); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := io.ReadAll(old); err != nil || string(body) != "old preview" {
+		t.Fatalf("open file: %q, %v", body, err)
+	}
+	if body, err := os.ReadFile(current); err != nil || string(body) != "new preview" {
+		t.Fatalf("replacement: %q, %v", body, err)
 	}
 }
 

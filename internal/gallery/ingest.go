@@ -114,7 +114,7 @@ func DisplayDimensions(path, fileType string) (int, int, bool) {
 
 // The caller supplies path's digests and claims its ownership.
 func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, ingestOutcome, error) {
-	database, galleryPath, thumbnailsPath := h.DB, h.GalleryPath, h.ThumbnailsPath
+	database, galleryPath := h.DB, h.GalleryPath
 	origin = cmp.Or(origin, models.OriginIngest)
 
 	// The path's own row decides first: by SHA alone, a file renamed over
@@ -164,7 +164,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 			}
 			// file_size 0 marks a row whose bytes were never read: an import placeholder.
 			if img.FileSize != 0 {
-				_ = generate(path, thumbnailsPath, existingID, img.FileType)
+				_ = h.generateThumbnail(path, existingID, img.FileType)
 			} else if phash, editErr := applyInPlaceEdit(h, path, hash, sum, mtime, mtimeNano, fi.Size()); editErr != nil {
 				logx.Warnf("ingest: read restored %q: %v", path, editErr)
 			} else {
@@ -305,7 +305,7 @@ func ingestWithHash(h Handle, path, hash, sum, origin string) (*models.Image, in
 		return nil, ingestCreated, fmt.Errorf("committing ingest: %w", err)
 	}
 
-	phash := regenerateDerived(database, thumbnailsPath, path, imgID, fileType, "ingest")
+	phash := h.regenerateDerived(path, imgID, fileType, "ingest")
 	// After the thumbnail, which is what the greyscale probe reads.
 	if err := ApplyMetaTags(h, imgID); err != nil {
 		logx.Warnf("ingest: meta tags for %q: %v", path, err)

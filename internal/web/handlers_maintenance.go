@@ -355,7 +355,6 @@ func (s *Server) startRebuildThumbsJob(cx *library.Gallery) error {
 	if err := s.jobs.Start(models.JobTypeRebuildThumbs); err != nil {
 		return err
 	}
-	thumbnailsPath := cx.ThumbnailsPath
 	galleryName := cx.Name
 	go func() {
 		type imgRow struct {
@@ -387,7 +386,7 @@ func (s *Server) startRebuildThumbsJob(cx *library.Gallery) error {
 				return
 			}
 			s.jobs.Update(processed, total, fmt.Sprintf("[%s] rebuilding…", galleryName))
-			if err := gallery.Rebuild(img.Path, thumbnailsPath, img.ID, img.FileType); err != nil {
+			if err := cx.RebuildThumbnail(img.Path, img.ID, img.FileType); err != nil {
 				logx.Warnf("rebuild thumbnail for %d: %v", img.ID, err)
 			} else {
 				rebuilt++
@@ -477,7 +476,7 @@ func (s *Server) turnUpgradedThumbs() {
 				if o < 2 || o > 8 {
 					continue
 				}
-				if err := gallery.Rebuild(img.Path, cx.ThumbnailsPath, img.ID, img.FileType); err != nil {
+				if err := cx.RebuildThumbnail(img.Path, img.ID, img.FileType); err != nil {
 					logx.Warnf("turn thumbnail for %d: %v", img.ID, err)
 					failed++
 					continue

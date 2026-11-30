@@ -594,7 +594,7 @@ func TestEnsureMidRendition_FitsWithinItsSizeAndGoesWithTheImage(t *testing.T) {
 func TestGenerate_TurnsCBZPageThumbnailsByTheirEXIF(t *testing.T) {
 	dir := t.TempDir()
 	cbz := writeTestZip(t, dir, "m.cbz", map[string][]byte{"01.jpg": orientedJPEG(t, 6), "02.jpg": orientedJPEG(t, 8)})
-	if err := generateMangaThumbnails(cbz, dir, 1, true); err != nil {
+	if err := Rebuild(cbz, dir, 1, "cbz"); err != nil {
 		t.Fatal(err)
 	}
 	imgDir := mangaImageDir(dir, 1)

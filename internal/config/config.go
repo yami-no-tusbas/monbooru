@@ -247,7 +247,23 @@ type Gallery struct {
 	Booru bool `toml:"booru,omitempty"`
 }
 
+const DefaultThumbnailResolution = 300
+
+func ThumbnailResolutions() [7]int {
+	return [7]int{128, 256, DefaultThumbnailResolution, 384, 512, 768, 1024}
+}
+
+func ValidThumbnailResolution(value int) bool {
+	for _, size := range ThumbnailResolutions() {
+		if size == value {
+			return true
+		}
+	}
+	return false
+}
+
 type GalleryConfig struct {
+	ThumbnailResolution int    `toml:"thumbnail_resolution"`
 	WatchEnabled        bool   `toml:"watch_enabled"`
 	MaxFileSizeMB       int    `toml:"max_file_size_mb"`
 	DefaultUploadFolder string `toml:"default_upload_folder"`
@@ -533,10 +549,11 @@ func Default() *Config {
 			ModelPath: "/models",
 		},
 		Gallery: GalleryConfig{
-			WatchEnabled:  true,
-			MaxFileSizeMB: 2048,
-			AutoMetaTags:  true,
-			Ignore:        slices.Clone(defaultIgnore),
+			ThumbnailResolution: DefaultThumbnailResolution,
+			WatchEnabled:        true,
+			MaxFileSizeMB:       2048,
+			AutoMetaTags:        true,
+			Ignore:              slices.Clone(defaultIgnore),
 		},
 		Tagger: TaggerConfig{
 			ExecutionProvider:       defaultExecutionProvider,
@@ -941,6 +958,10 @@ const (
 )
 
 func validate(cfg *Config) error {
+	if !ValidThumbnailResolution(cfg.Gallery.ThumbnailResolution) {
+		logx.Warnf("config: invalid gallery.thumbnail_resolution %d; using %d", cfg.Gallery.ThumbnailResolution, DefaultThumbnailResolution)
+		cfg.Gallery.ThumbnailResolution = DefaultThumbnailResolution
+	}
 	if cfg.Server.BindAddress == "" {
 		return fmt.Errorf("server.bind_address must not be empty")
 	}

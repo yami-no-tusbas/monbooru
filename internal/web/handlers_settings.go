@@ -62,6 +62,8 @@ type settingsData struct {
 	BooruEndpoints     booruEndpointsView
 	TokenRevokeNotes   map[string]string
 	UploadFolder       webui.FolderPicker
+	ThumbnailSizes     [7]int
+	ThumbnailJob       thumbnailJobView
 }
 
 func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -114,6 +116,8 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		baseData:           base,
 		Galleries:          s.galleryRowsWithSnapshot(s.activeGallery(), base.VisibleCount, base.TagCount),
 		Config:             cfg,
+		ThumbnailSizes:     config.ThumbnailResolutions(),
+		ThumbnailJob:       s.thumbnailJobView(s.active(), cfg.Gallery.ThumbnailResolution),
 		Taggers:            taggers,
 		TaggerRows:         taggerRows,
 		ScheduleStatus:     s.sched.Status(),

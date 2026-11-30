@@ -17,7 +17,8 @@ type Handle struct {
 	DB             *db.DB
 	TagSvc         *tags.Service
 	// A pointer, so every copy of the handle and the watcher see a redraw.
-	Bounds *atomic.Pointer[Boundary]
+	Bounds         *atomic.Pointer[Boundary]
+	ThumbnailLimit *atomic.Int32
 }
 
 func (h Handle) Boundary() *Boundary {

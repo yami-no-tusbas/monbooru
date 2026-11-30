@@ -22,13 +22,13 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	"github.com/monbooru/monbooru/internal/db"
+	"github.com/monbooru/monbooru/internal/config"
 	"github.com/monbooru/monbooru/internal/metadata"
 	"github.com/monbooru/monbooru/internal/shared/fsx"
 	"github.com/monbooru/monbooru/internal/shared/logx"
 )
 
-const thumbMaxDim = 300
+const thumbMaxDim = config.DefaultThumbnailResolution
 const thumbQuality = 85
 
 // Browsers refuse a decoded bitmap past 2 GiB, 2^29 pixels at four bytes; the
@@ -383,16 +383,16 @@ func hoverPath(dir string, imageID int64) string {
 }
 
 func generate(srcPath, dstDir string, imageID int64, fileType string) error {
-	return writeThumbnails(srcPath, dstDir, imageID, fileType, false)
+	return writeThumbnails(srcPath, dstDir, imageID, fileType, false, nil)
 }
 
 // Rebuild writes a manga's page thumbs before it returns: queued, an archive
 // past a full queue keeps its old ones.
 func Rebuild(srcPath, dstDir string, imageID int64, fileType string) error {
-	return writeThumbnails(srcPath, dstDir, imageID, fileType, true)
+	return writeThumbnails(srcPath, dstDir, imageID, fileType, true, nil)
 }
 
-func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pagesInline bool) error {
+func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pagesInline bool, limit *atomic.Int32) error {
 	if err := os.MkdirAll(dstDir, 0755); err != nil {
 		return fmt.Errorf("creating thumbnail dir: %w", err)
 	}
@@ -401,27 +401,26 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 	_ = os.Remove(viewRenditionPath(dstDir, imageID))
 	_ = os.Remove(midRenditionPath(dstDir, imageID))
 
-	dstPath := ThumbnailPath(dstDir, imageID)
+	offset := ""
+	if IsVideoType(fileType) {
+		offset = tenPercentOffset(srcPath)
+	}
+	coverMu.Lock()
+	err := writeCover(srcPath, dstDir, imageID, fileType, offset, coverStamp{size: thumbnailLimit(limit)})
+	coverMu.Unlock()
+	if err != nil {
+		return err
+	}
 
 	if IsVideoType(fileType) {
-		offset := tenPercentOffset(srcPath)
-		if err := generateVideoThumb(srcPath, dstPath, offset); err != nil {
-			return err
-		}
 		hoverDst := hoverPath(dstDir, imageID)
 		if err := generateVideoHover(srcPath, hoverDst, offset); err != nil {
 			logx.Warnf("hover preview for %q: %v", srcPath, err)
 		}
 		return nil
 	}
-	if IsFFmpegStill(fileType) {
-		return renderStill(srcPath, dstPath, thumbMaxDim)
-	}
 	if fileType == "cbz" {
-		return generateMangaThumbnails(srcPath, dstDir, imageID, pagesInline)
-	}
-	if err := generateImageThumb(srcPath, dstPath, fileType); err != nil {
-		return err
+		return prepareMangaPageThumbnails(srcPath, dstDir, imageID, pagesInline)
 	}
 	if fileType == "gif" {
 		hoverDst := hoverPath(dstDir, imageID)
@@ -432,19 +431,8 @@ func writeThumbnails(srcPath, dstDir string, imageID int64, fileType string, pag
 	return nil
 }
 
-// The cover is the phash input, so it is written here; the pages can take
-// minutes and go to the background workers unless pagesInline.
-func generateMangaThumbnails(srcPath, dstDir string, imageID int64, pagesInline bool) error {
-	archive, err := OpenManga(srcPath)
-	if err != nil {
-		return fmt.Errorf("open manga thumb: %w", err)
-	}
-	defer func() { _ = archive.Close() }()
-
-	if err := generateOneMangaPageThumb(archive, 0, ThumbnailPath(dstDir, imageID)); err != nil {
-		return fmt.Errorf("manga cover: %w", err)
-	}
-
+// Reader thumbnails can take minutes and go to background workers unless pagesInline.
+func prepareMangaPageThumbnails(srcPath, dstDir string, imageID int64, pagesInline bool) error {
 	imageDir := mangaImageDir(dstDir, imageID)
 	if err := os.MkdirAll(imageDir, 0o755); err != nil {
 		return fmt.Errorf("create manga thumb dir: %w", err)
@@ -528,9 +516,13 @@ func pregenerateMangaPageThumbs(srcPath, imageDir string) {
 
 // Straight from the archive, so the raw page cache stays lazy.
 func generateOneMangaPageThumb(archive *Manga, idx int, dstPath string) error {
+	return writeMangaPageThumb(archive, idx, dstPath, thumbMaxDim)
+}
+
+func writeMangaPageThumb(archive *Manga, idx int, dstPath string, size int) error {
 	if archive.ffmpegPage(idx) {
 		return archive.withPageFile(idx, func(page string) error {
-			return renderStill(page, dstPath, thumbMaxDim)
+			return renderStill(page, dstPath, size)
 		})
 	}
 	rc, err := archive.pageReader(idx)
@@ -542,10 +534,14 @@ func generateOneMangaPageThumb(archive *Manga, idx int, dstPath string) error {
 	if err != nil {
 		return fmt.Errorf("decode page %d: %w", idx+1, err)
 	}
-	return writeJPEGAtomic(Orient(scaleImage(src, thumbMaxDim), archive.pageOrientation(idx)), dstPath, thumbQuality)
+	return writeJPEGAtomic(Orient(scaleImage(src, size), archive.pageOrientation(idx)), dstPath, thumbQuality)
 }
 
 func generateImageThumb(srcPath, dstPath, fileType string) error {
+	return writeImageThumb(srcPath, dstPath, fileType, thumbMaxDim)
+}
+
+func writeImageThumb(srcPath, dstPath, fileType string, size int) error {
 	f, err := os.Open(srcPath)
 	if err != nil {
 		return fmt.Errorf("opening source: %w", err)
@@ -561,7 +557,7 @@ func generateImageThumb(srcPath, dstPath, fileType string) error {
 	large := decodedBytes(src) >= largeDecodeBytes
 
 	o, _ := metadata.EXIFOrientation(srcPath, fileType)
-	thumb := Orient(scaleImage(src, thumbMaxDim), o)
+	thumb := Orient(scaleImage(src, size), o)
 	if err := writeJPEGAtomic(thumb, dstPath, thumbQuality); err != nil {
 		return err
 	}
@@ -660,15 +656,15 @@ func writeJPEGAtomic(img image.Image, path string, quality int) error {
 }
 
 // The caller hands the returned phash to the in-memory index.
-func regenerateDerived(database *db.DB, thumbnailsPath, path string, imageID int64, fileType, logCtx string) *int64 {
-	if err := generate(path, thumbnailsPath, imageID, fileType); err != nil {
+func (h Handle) regenerateDerived(path string, imageID int64, fileType, logCtx string) *int64 {
+	if err := h.generateThumbnail(path, imageID, fileType); err != nil {
 		logx.Warnf("%s: thumbnail for %q: %v", logCtx, path, err)
 		return nil
 	}
-	h, err := RecomputeAndStorePhash(context.Background(), database, imageID, thumbnailsPath)
+	hash, err := RecomputeAndStorePhash(context.Background(), h.DB, imageID, h.ThumbnailsPath)
 	if err != nil {
 		logx.Warnf("%s: phash for %q: %v", logCtx, path, err)
 		return nil
 	}
-	return &h
+	return &hash
 }

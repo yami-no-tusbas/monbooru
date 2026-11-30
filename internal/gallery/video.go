@@ -116,7 +116,7 @@ func NormalizeImage(srcPath string) error {
 }
 
 func fitWithin(maxDim int) string {
-	return fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease", maxDim, maxDim)
+	return fmt.Sprintf("scale='max(1,round(iw*min(1,%d/max(iw,ih))))':'max(1,round(ih*min(1,%d/max(iw,ih))))'", maxDim, maxDim)
 }
 
 // ffmpeg picks the encoder from the extension, so the temp file takes
@@ -166,7 +166,7 @@ func fromTenPercent(offset string, render func(offset string) error) error {
 	return err
 }
 
-func generateVideoThumb(srcPath, dstPath, tenPercent string) error {
+func generateVideoThumb(srcPath, dstPath, tenPercent string, size int) error {
 	return fromTenPercent(tenPercent, func(offset string) error {
 		return runFFmpegToFile(dstPath, ".vthumb.*.jpg", "thumbnail", func(tmp string) []string {
 			return []string{
@@ -175,7 +175,7 @@ func generateVideoThumb(srcPath, dstPath, tenPercent string) error {
 				"-i", srcPath,
 				"-update", "1",
 				"-frames:v", "1",
-				"-vf", fitWithin(thumbMaxDim),
+				"-vf", fitWithin(size),
 				"-q:v", "2",
 				"--",
 				tmp,

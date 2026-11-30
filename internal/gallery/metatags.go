@@ -19,6 +19,7 @@ import (
 	"github.com/monbooru/monbooru/internal/db"
 	"github.com/monbooru/monbooru/internal/metadata"
 	"github.com/monbooru/monbooru/internal/models"
+	"github.com/monbooru/monbooru/internal/shared/fsx"
 	"github.com/monbooru/monbooru/internal/tags"
 )
 
@@ -324,7 +325,7 @@ const (
 // The thumbnail, not the original: one small decode that works for every
 // file type, videos and archives included.
 func greyscaleThumb(thumbPath string) bool {
-	f, err := os.Open(thumbPath)
+	f, err := fsx.OpenReplaceable(thumbPath)
 	if err != nil {
 		return false
 	}

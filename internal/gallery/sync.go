@@ -770,7 +770,7 @@ func applyInPlaceEdit(h Handle, path, newSHA, newMD5 string, newMtime, newMtimeN
 		removeMangaCache(thumbnailsPath, imageID)
 	}
 
-	phash := regenerateDerived(database, thumbnailsPath, path, imageID, fileType, logCtx)
+	phash := h.regenerateDerived(path, imageID, fileType, logCtx)
 	if err := ApplyMetaTags(h, imageID); err != nil {
 		logx.Warnf("%s: meta tags for %q: %v", logCtx, path, err)
 	}

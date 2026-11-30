@@ -12,7 +12,13 @@ func (s *Server) jobDismissPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) jobCancelPost(w http.ResponseWriter, r *http.Request) {
-	s.jobs.Cancel()
+	s.thumbnailJobs.mu.Lock()
+	if run := s.thumbnailJobs.active; run != nil {
+		run.stop(true)
+	} else {
+		s.jobs.Cancel()
+	}
+	s.thumbnailJobs.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
 }
 

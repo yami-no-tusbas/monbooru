@@ -23,6 +23,7 @@
   <nav class="settings-nav">
     {{if .DesktopProfile}}<a href="#desktop">Desktop</a>{{end}}
     <a href="#general">General</a>
+    <a href="#thumbnails">Thumbnails</a>
     <a href="#galleries">Galleries</a>
     <a href="#plugins">Plugins<span id="settings-pair-count" class="nav-count">{{with .PluginsPending}} ({{.}}){{end}}</span></a>
     <a href="#tagger">Tagger<span id="settings-worker-count" class="nav-count">{{with len .Workers.Pending}} ({{.}}){{end}}</span></a>
@@ -161,6 +162,25 @@
     }
   }
   </script>
+
+  <section id="thumbnails" class="settings-section">
+    {{template "webui/settings_section_header" dict "Title" "Thumbnails"}}
+    <form hx-post="/settings/thumbnails/resolution" hx-target="#flash-thumbnails"
+          hx-on::after-request="if(event.detail.successful) htmx.trigger('#thumbnail-job-refresh','click')">
+      <input type="hidden" name="_csrf" value="{{$csrf}}">
+      <div class="field">
+        <label for="thumbnail-resolution">Thumbnail resolution</label>
+        <select id="thumbnail-resolution" name="thumbnail_resolution">
+          {{range .ThumbnailSizes}}<option value="{{.}}"{{if eq . $cfg.Gallery.ThumbnailResolution}} selected{{end}}>{{.}} px</option>{{end}}
+        </select>
+        <span class="field-hint">Limit for the longest side of gallery thumbnails. Higher resolutions can look sharper and take more disk space. Saving applies to future thumbnails.</span>
+      </div>
+      <button type="submit" class="btn-sm">Save resolution</button>
+    </form>
+    <div id="flash-thumbnails" role="status"></div>
+    <button type="button" hidden id="thumbnail-job-refresh" hx-get="/settings/thumbnails/job" hx-target="#thumbnail-job" hx-swap="outerHTML"></button>
+    {{template "partials/thumbnail_job.html" .ThumbnailJob}}
+  </section>
 
   <section id="galleries" class="settings-section">
     {{template "webui/settings_section_header" dict "Title" "Galleries"}}
@@ -932,7 +952,7 @@
               {{template "maintenance_row" dict "Title" "Orphaned thumbnails" "Desc" "Remove thumbnail files with no matching image" "URL" "/settings/maintenance/prune-orphaned-thumbnails" "Verb" "Remove" "Confirm" "Remove every thumbnail file with no matching image?" "ConfirmOK" "Remove"}}
               {{template "maintenance_row" dict "Title" "Empty folders" "Desc" "List empty folders in the gallery, then remove the ones you pick" "URL" "/settings/maintenance/empty-folders" "Verb" "Scan" "Mark" "report"}}
               {{template "maintenance_row" dict "Title" "Apply destination" "Desc" "Rename and file the images already in the gallery the way Where received files go names new ones" "Dialog" "apply-dest-dialog" "Verb" "Preview" "Mark" "long job"}}
-              {{template "maintenance_row" dict "Title" "Rebuild thumbnails" "Desc" "Regenerate thumbnail files for every image" "URL" "/settings/maintenance/rebuild-thumbnails" "Verb" "Rebuild" "Mark" "long job" "JobKick" true "Confirm" "Rebuild thumbnails for every image in this gallery?" "ConfirmDanger" "Long-running job; blocks other jobs until it finishes." "ConfirmOK" "Rebuild"}}
+              {{template "maintenance_row" dict "Title" "Repair preview data" "Desc" "Rebuild previews and refresh dimensions and perceptual hashes" "URL" "/settings/maintenance/rebuild-thumbnails" "Verb" "Repair" "Mark" "long job" "JobKick" true "Confirm" "Repair previews and their derived data for every image in this gallery?" "ConfirmOK" "Repair"}}
             </tbody>
           </table>
           </div>

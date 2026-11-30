@@ -26,7 +26,8 @@ type Set struct {
 	host  Host
 	jobs  *jobs.Manager
 	// Serialises Redraw so an older drawing cannot be stored last.
-	boundsMu sync.Mutex
+	boundsMu       sync.Mutex
+	thumbnailLimit atomic.Int32
 }
 
 type setState struct {
@@ -61,8 +62,9 @@ var ErrJobRunning = errors.New("a job is running; try again when it finishes")
 // OpenSet closes what it opened when one gallery fails to open.
 func OpenSet(host Host, jm *jobs.Manager, galleries []config.Gallery, active string) (*Set, error) {
 	st := &setState{members: make(map[string]*Gallery, len(galleries)), active: active}
+	s := &Set{host: host, jobs: jm}
 	for _, g := range galleries {
-		cx, err := Open(g)
+		cx, err := s.open(g)
 		if err != nil {
 			for _, open := range st.members {
 				open.Close()
@@ -71,7 +73,6 @@ func OpenSet(host Host, jm *jobs.Manager, galleries []config.Gallery, active str
 		}
 		st.members[g.Name] = cx
 	}
-	s := &Set{host: host, jobs: jm}
 	s.state.Store(st)
 	s.Redraw()
 	layout := host.Layout()
@@ -86,6 +87,18 @@ func OpenSet(host Host, jm *jobs.Manager, galleries []config.Gallery, active str
 		}
 	}
 	return s, nil
+}
+
+func (s *Set) open(g config.Gallery) (*Gallery, error) {
+	cx, err := Open(g)
+	if err == nil {
+		cx.ThumbnailLimit = &s.thumbnailLimit
+	}
+	return cx, err
+}
+
+func (s *Set) SetThumbnailResolution(size int) {
+	s.thumbnailLimit.Store(int32(size))
 }
 
 func (s *Set) ActiveName() string { return s.state.Load().active }
@@ -226,7 +239,7 @@ func (s *Set) switchMember(name string) (*Gallery, error) {
 	var reopened *Gallery
 	if cx.Closed() {
 		var err error
-		reopened, err = Open(config.Gallery{Name: name, GalleryPath: cx.GalleryPath, DBPath: cx.DBPath, ThumbnailsPath: cx.ThumbnailsPath})
+		reopened, err = s.open(config.Gallery{Name: name, GalleryPath: cx.GalleryPath, DBPath: cx.DBPath, ThumbnailsPath: cx.ThumbnailsPath})
 		if err != nil {
 			return nil, fmt.Errorf("gallery %q is closed and could not be reopened: %w", name, err)
 		}
@@ -303,7 +316,7 @@ func (s *Set) addMember(name, galleryPath string) (*Gallery, error) {
 		removeOwnData(dbPath, thumbnailsPath)
 		_ = os.Remove(filepath.Dir(dbPath))
 	}
-	cx, err := Open(g)
+	cx, err := s.open(g)
 	if err != nil {
 		discard()
 		return nil, err
@@ -481,7 +494,7 @@ func (s *Set) repointMember(name, galleryPath string) (*Gallery, string, error) 
 	}
 	// Opened before the old one closes, so a failed open leaves the
 	// gallery as it was.
-	newCx, err := Open(config.Gallery{Name: name, GalleryPath: galleryPath, DBPath: cx.DBPath, ThumbnailsPath: cx.ThumbnailsPath})
+	newCx, err := s.open(config.Gallery{Name: name, GalleryPath: galleryPath, DBPath: cx.DBPath, ThumbnailsPath: cx.ThumbnailsPath})
 	if err != nil {
 		return nil, "", err
 	}
@@ -524,7 +537,7 @@ func (s *Set) Replace(name string, stage func(dataDir string) error, apply func(
 	if !quiesced {
 		return cx, applyErr
 	}
-	newCx, openErr := Open(g)
+	newCx, openErr := s.open(g)
 	if openErr != nil {
 		if applyErr != nil {
 			return nil, fmt.Errorf("import failed: %w (reopen also failed: %v)", applyErr, openErr)

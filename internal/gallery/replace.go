@@ -21,7 +21,7 @@ import (
 // place, so the watcher finds a sha the DB already carries. stagedPath,
 // and the backup beside it, must lie outside the watched tree.
 func ApplyReplacedFile(h Handle, imageID int64, stagedPath, newSHA, newMD5, newType string) (*int64, error) {
-	database, b, thumbnailsPath := h.DB, h.Boundary(), h.ThumbnailsPath
+	database, b := h.DB, h.Boundary()
 	galleryPath := b.Root()
 	var oldPath string
 	var oldW, oldH *int
@@ -139,7 +139,7 @@ func ApplyReplacedFile(h Handle, imageID int64, stagedPath, newSHA, newMD5, newT
 		logx.Warnf("replace: removing backup %q: %v", backupPath, err)
 	}
 
-	stored := regenerateDerived(database, thumbnailsPath, newPath, imageID, newType, "replace")
+	stored := h.regenerateDerived(newPath, imageID, newType, "replace")
 	if err := ApplyMetaTags(h, imageID); err != nil {
 		logx.Warnf("replace: meta tags for %q: %v", newPath, err)
 	}

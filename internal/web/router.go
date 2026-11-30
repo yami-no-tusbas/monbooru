@@ -118,7 +118,8 @@ type Server struct {
 
 	win pairWindow
 
-	downloads downloadList
+	downloads     downloadList
+	thumbnailJobs thumbnailJobs
 }
 
 // Desktop.LogDir is not derived from the config: the command opens the
@@ -181,6 +182,7 @@ func NewServer(cfg *config.Config, configPath string, jobManager *jobs.Manager, 
 	if s.set, err = library.OpenSet(setHost{s}, jobManager, cfg.Galleries, cfg.DefaultGallery); err != nil {
 		return nil, err
 	}
+	s.set.SetThumbnailResolution(cfg.Gallery.ThumbnailResolution)
 	s.sched = schedule.New(s.set, jobManager, schedHost{s}, s.ml, filepath.Join(filepath.Dir(configPath), "state.toml"), s.done)
 
 	if cfg.Server.ThemeColor != "" && !tags.IsValidCategoryColor(cfg.Server.ThemeColor) {
@@ -515,6 +517,9 @@ func (s *Server) registerRoutes(rt *routes) {
 
 	rt.read("GET /settings", s.settingsHandler)
 	rt.read("POST /settings/general", s.settingsGeneralPost)
+	rt.read("POST /settings/thumbnails/resolution", s.thumbnailResolutionPost)
+	rt.read("GET /settings/thumbnails/job", s.thumbnailJobGet)
+	rt.read("POST /settings/thumbnails/job", s.thumbnailJobPost)
 	rt.read("POST /settings/general/ignore", s.settingsIgnorePost)
 	rt.free("POST /settings/monloader", s.settingsMonloaderPost)
 	rt.free("POST /settings/tagger", s.settingsTaggerPost)
@@ -965,14 +970,9 @@ func (s *Server) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	fullPath := filepath.Join(cx.ThumbnailsPath, file)
 	// 204, not 404: the img onerror still fires, and the console logs no
 	// error per card.
-	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
+	api.ServeCachedThumbnail(w, r, cx.Name, file, fullPath, func() {
 		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	// SQLite reuses the highest id once its row is deleted, so a
-	// thumbnail URL can come back with new bytes.
-	api.SetGalleryScopedCache(w, r.PathValue("gallery"), file, fullPath)
-	http.ServeFile(w, r, fullPath)
+	})
 }
 
 func (s *Server) booruName() string {
@@ -1358,6 +1358,9 @@ func (s *Server) withConfig(fn func(*config.Config) error) error {
 		s.cfgMu.Unlock()
 		logx.Errorf("config save: %v", err)
 		return err
+	}
+	if s.set != nil {
+		s.set.SetThumbnailResolution(s.cfg.Gallery.ThumbnailResolution)
 	}
 	s.cfgMu.Unlock()
 	// Outside the lock: stopping the local worker waits for it to exit.

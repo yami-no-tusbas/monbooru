@@ -63,7 +63,7 @@ func (s *Set) renameMember(oldName, newName string) (*Gallery, error) {
 	cx.Close()
 	oldDir := filepath.Dir(cx.DBPath)
 	restoreOld := func(refused error, dbPath, thumbnailsPath string) (*Gallery, error) {
-		reopened, err := Open(config.Gallery{
+		reopened, err := s.open(config.Gallery{
 			Name: oldName, GalleryPath: cx.GalleryPath, DBPath: dbPath, ThumbnailsPath: thumbnailsPath,
 		})
 		if err != nil {
@@ -93,7 +93,7 @@ func (s *Set) renameMember(oldName, newName string) (*Gallery, error) {
 		}
 		return restoreOld(refused, cx.DBPath, cx.ThumbnailsPath)
 	}
-	newCx, err := Open(config.Gallery{Name: newName, GalleryPath: cx.GalleryPath, DBPath: newDB, ThumbnailsPath: newThumbs})
+	newCx, err := s.open(config.Gallery{Name: newName, GalleryPath: cx.GalleryPath, DBPath: newDB, ThumbnailsPath: newThumbs})
 	if err != nil {
 		return undo(err)
 	}

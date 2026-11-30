@@ -7,11 +7,11 @@ import (
 	"image/color"
 	"image/jpeg"
 	"math"
-	"os"
 	"sort"
 
 	"github.com/monbooru/monbooru/internal/db"
 	"github.com/monbooru/monbooru/internal/models"
+	"github.com/monbooru/monbooru/internal/shared/fsx"
 )
 
 // The standard pHash settings: a 32x32 greyscale input and an 8x8 DCT block.
@@ -23,7 +23,7 @@ const (
 // The thumbnail, not the original: one input for every file type, and the
 // pixels the grid shows.
 func computePhashFromThumb(thumbPath string) (int64, error) {
-	f, err := os.Open(thumbPath)
+	f, err := fsx.OpenReplaceable(thumbPath)
 	if err != nil {
 		return 0, fmt.Errorf("open thumb: %w", err)
 	}

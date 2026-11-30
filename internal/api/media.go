@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/monbooru/monbooru/internal/gallery"
 	"github.com/monbooru/monbooru/internal/library"
 	"github.com/monbooru/monbooru/internal/models"
 	"github.com/monbooru/monbooru/internal/shared/contract"
+	"github.com/monbooru/monbooru/internal/shared/fsx"
 	"github.com/monbooru/monbooru/internal/shared/logx"
 )
 
@@ -77,7 +79,36 @@ func SetGalleryScopedCache(w http.ResponseWriter, gallery, id, path string) {
 	if err != nil {
 		return
 	}
-	w.Header().Set("ETag", fmt.Sprintf(`"%s-%s-%d"`, gallery, id, info.ModTime().UnixNano()))
+	setMediaETag(w, gallery, id, info)
+}
+
+func setMediaETag(w http.ResponseWriter, gallery, id string, info os.FileInfo) {
+	w.Header().Set("ETag", fmt.Sprintf(`"%s-%s-%d-%d"`, gallery, id, info.ModTime().UnixNano(), info.Size()))
+}
+
+// ServeCachedThumbnail derives the validator from the open file that supplies
+// the response, even if an atomic replacement happens during the request.
+func ServeCachedThumbnail(w http.ResponseWriter, r *http.Request, gallery, key, path string, missing func()) {
+	w.Header().Set("Cache-Control", "private, no-cache")
+	f, err := fsx.OpenReplaceable(path)
+	if err != nil {
+		missing()
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		missing()
+		return
+	}
+	setMediaETag(w, gallery, key, info)
+	switch filepath.Ext(path) {
+	case ".jpg":
+		w.Header().Set("Content-Type", "image/jpeg")
+	case ".webp":
+		w.Header().Set("Content-Type", "image/webp")
+	}
+	http.ServeContent(w, r, filepath.Base(path), time.Time{}, f)
 }
 
 func containedCanonical(w http.ResponseWriter, g *library.Gallery, id int64) (canonPath, fileType string, ok bool) {
@@ -107,18 +138,13 @@ func (h *Handler) serveThumbnail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if path, ok := thumbnailOf(w, g, id); ok {
-		http.ServeFile(w, r, path)
-	}
+	ServeCachedThumbnail(w, r, g.Name, strconv.FormatInt(id, 10), gallery.ThumbnailPath(g.ThumbnailsPath, id), func() {
+		contract.WriteError(w, http.StatusNotFound, "not_found", "thumbnail not found")
+	})
 }
 
-func thumbnailOf(w http.ResponseWriter, g *library.Gallery, id int64) (string, bool) {
-	thumbPath := filepath.Join(g.ThumbnailsPath, strconv.FormatInt(id, 10)+".jpg")
-	if _, err := os.Stat(thumbPath); err != nil {
-		contract.WriteError(w, http.StatusNotFound, "not_found", "thumbnail not found")
-		return "", false
-	}
-	return thumbPath, true
+func thumbnailOf(_ http.ResponseWriter, g *library.Gallery, id int64) (string, bool) {
+	return gallery.ThumbnailPath(g.ThumbnailsPath, id), true
 }
 
 func (h *Handler) serveMangaPage(w http.ResponseWriter, r *http.Request) {

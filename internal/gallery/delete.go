@@ -175,7 +175,9 @@ func isCanonicalEntry(path, canonical string) bool {
 }
 
 func RemoveImageArtifacts(thumbnailsPath string, id int64, fileType string) {
+	coverMu.Lock()
 	_ = os.Remove(ThumbnailPath(thumbnailsPath, id))
+	coverMu.Unlock()
 	_ = os.Remove(hoverPath(thumbnailsPath, id))
 	_ = os.Remove(viewRenditionPath(thumbnailsPath, id))
 	_ = os.Remove(midRenditionPath(thumbnailsPath, id))

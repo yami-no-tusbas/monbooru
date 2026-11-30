@@ -178,29 +178,34 @@ func (h *Handler) booruGallery(w http.ResponseWriter, r *http.Request) (*library
 // bytes.
 func (h *Handler) booruFile(kind string, plan func(http.ResponseWriter, *library.Gallery, int64) (string, bool)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		path, ok := func() (string, bool) {
+		path, galleryName, key, ok := func() (string, string, string, bool) {
 			if h.lock != nil {
 				defer h.lock()()
 			}
 			g, ok := h.booruGallery(w, r)
 			if !ok {
-				return "", false
+				return "", "", "", false
 			}
 			stem, _, _ := strings.Cut(r.PathValue("name"), ".")
 			id, err := strconv.ParseInt(stem, 10, 64)
 			if err != nil || id <= 0 {
 				contract.WriteError(w, http.StatusNotFound, "not_found", "image not found")
-				return "", false
+				return "", "", "", false
 			}
 			path, ok := plan(w, g, id)
-			if ok {
-				SetGalleryScopedCache(w, g.Name, kind+"-"+strconv.FormatInt(id, 10), path)
-			}
-			return path, ok
+			return path, g.Name, kind + "-" + strconv.FormatInt(id, 10), ok
 		}()
-		if ok {
-			http.ServeFile(w, r, path)
+		if !ok {
+			return
 		}
+		if kind == "thumb" {
+			ServeCachedThumbnail(w, r, galleryName, key, path, func() {
+				contract.WriteError(w, http.StatusNotFound, "not_found", "thumbnail not found")
+			})
+			return
+		}
+		SetGalleryScopedCache(w, galleryName, key, path)
+		http.ServeFile(w, r, path)
 	}
 }
 
@@ -479,7 +484,15 @@ func booruPostsOf(base string, g *library.Gallery, images []models.Image) ([]boo
 	}
 	posts := make([]booruPost, len(images))
 	for i, img := range images {
-		posts[i] = booruPostOf(base, img, tagsByID[img.ID], noted[img.ID])
+		p := booruPostOf(base, img, tagsByID[img.ID], noted[img.ID])
+		if w, h, ok := gallery.CachedThumbnailSize(g.ThumbnailsPath, img.ID); ok {
+			for j := range p.MediaAsset.Variants {
+				if v := &p.MediaAsset.Variants[j]; v.URL == p.PreviewFileURL {
+					v.Width, v.Height = w, h
+				}
+			}
+		}
+		posts[i] = p
 	}
 	return posts, nil
 }

@@ -1,0 +1,40 @@
+{{define "partials/thumbnail_job.html"}}
+<div id="thumbnail-job"{{if .Running}} hx-get="/settings/thumbnails/job" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{{end}}>
+  {{if .Gallery}}
+  <h4>Gallery cache · {{.Gallery}}</h4>
+  <p class="field-hint">Current resolution {{.Size}} px. Progressive regeneration updates outdated and missing files. A full rebuild also replaces thumbnails already at this resolution.</p>
+  {{with .Error}}<div class="flash flash-err" role="alert">{{.}}</div>{{end}}
+  {{if .Checkpoint.Mode}}
+  <p role="status">{{.Status}} · {{.Checkpoint.Mode}} · {{.Checkpoint.Size}} px · {{.Checkpoint.Processed}} processed · {{.Remaining}} remaining · {{.Checkpoint.Failed}} failed</p>
+  {{if .Running}}<progress aria-label="Thumbnail regeneration"{{if .Checkpoint.Total}} value="{{.Checkpoint.Processed}}" max="{{.Checkpoint.Total}}"{{end}}></progress>{{end}}
+  {{with .Checkpoint.LastError}}<p class="field-hint">{{.}}</p>{{end}}
+  {{end}}
+  {{if .Running}}
+    {{if not .Stopping}}
+    <form hx-post="/settings/thumbnails/job" hx-target="#thumbnail-job" hx-swap="outerHTML">
+      <input type="hidden" name="gallery" value="{{.Gallery}}">
+      <button class="btn-sm" type="submit" name="action" value="pause">Pause</button>
+      <button class="btn-sm" type="submit" name="action" value="cancel">Cancel</button>
+    </form>
+    {{end}}
+  {{else if .CanDiscard}}
+    {{if and .Checkpoint.Mode (not .CanResume)}}<p class="field-hint">Set the resolution to {{.Checkpoint.Size}} px to resume this task.</p>{{end}}
+    <form hx-post="/settings/thumbnails/job" hx-target="#thumbnail-job" hx-swap="outerHTML">
+      <input type="hidden" name="gallery" value="{{.Gallery}}">
+      {{if .CanResume}}<button class="btn-sm" type="submit" name="action" value="resume">Resume</button>{{end}}
+      <button class="btn-sm" type="submit" name="action" value="cancel">Cancel</button>
+    </form>
+  {{else}}
+    <form hx-post="/settings/thumbnails/job" hx-target="#thumbnail-job" hx-swap="outerHTML" style="display:inline">
+      <input type="hidden" name="gallery" value="{{.Gallery}}">
+      <button class="btn-sm" type="submit" name="action" value="progressive">Regenerate progressively</button>
+    </form>
+    <form hx-post="/settings/thumbnails/job" hx-target="#thumbnail-job" hx-swap="outerHTML" hx-confirm="Rebuild all gallery thumbnails at {{.Size}} px? This may take a long time." data-confirm-ok="Rebuild" style="display:inline">
+      <input type="hidden" name="gallery" value="{{.Gallery}}">
+      <input type="hidden" name="confirm" value="{{.Size}}">
+      <button class="btn-sm" type="submit" name="action" value="full">Rebuild all</button>
+    </form>
+  {{end}}
+  {{end}}
+</div>
+{{end}}

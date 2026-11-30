@@ -15,6 +15,7 @@ var galleryDoorHelpers = []string{"applyImageEdit", "sourceMembershipAction", "s
 
 var galleryCallsOutsideADoor = []string{
 	"gallery.AnnotationsForImage",
+	"gallery.CachedThumbnailSize",
 	"gallery.CanonicalGone",
 	"gallery.ChildIDsByParentURL",
 	"gallery.CollectionCBZMembers",
@@ -68,7 +69,6 @@ var galleryCallsOutsideADoor = []string{
 	"gallery.ProbeVideoDimensions",
 	"gallery.PruneOrphanThumbnails",
 	"gallery.ReadComicInfo",
-	"gallery.Rebuild",
 	"gallery.ReceivedNaming",
 	"gallery.RemoveEmptyDirs",
 	"gallery.RenderStillFrame",

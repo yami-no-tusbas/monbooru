@@ -49,16 +49,19 @@ func absoluteWindowsPath(path string) (string, error) {
 	return abs, nil
 }
 
-// Replace installs a complete file. The POSIX rename flag leaves existing
-// readers on the old file while opening the path returns the new one.
+// Replace installs a complete file. When a reader holds the destination,
+// the POSIX flag leaves it on the old file while new opens get the replacement.
 func Replace(staged, path string) error {
-	if _, err := os.Lstat(path); err == nil {
+	err := os.Rename(staged, path)
+	if !renameMayBeBlocked(err) {
+		return err
+	}
+	if _, statErr := os.Lstat(path); statErr == nil {
 		if err := replaceOpenFile(staged, path); err == nil {
 			return nil
 		}
 	}
-	// Older Windows and some filesystems do not implement this information
-	// class. The built-in rename still preserves the old file if it fails.
+	// Older Windows and some filesystems do not implement this information class.
 	return rename(staged, path)
 }
 
@@ -105,12 +108,16 @@ const (
 	renameRetryStep = 50 * time.Millisecond
 )
 
+func renameMayBeBlocked(err error) bool {
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION)
+}
+
 // An antivirus scanner or an indexer holding the target for a moment fails the rename.
 func rename(oldpath, newpath string) error {
 	deadline := time.Now().Add(renameRetryFor)
 	for {
 		err := os.Rename(oldpath, newpath)
-		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+		if !renameMayBeBlocked(err) {
 			return err
 		}
 		if time.Now().After(deadline) {

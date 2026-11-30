@@ -1,0 +1,32 @@
+{{define "blacklist_tag_trigger"}}
+<button type="button" class="tag-blacklist-trigger btn-sm" data-blacklist-tag="{{.}}"
+        title="Add to MonLoader blacklist" aria-label="Add to MonLoader blacklist">⋯</button>
+{{end}}
+{{define "partials/monloader_blacklist.html"}}
+<dialog id="monloader-blacklist-dialog" aria-labelledby="monloader-blacklist-title">
+  <form>
+    <p class="dlg-title" id="monloader-blacklist-title">Add to MonLoader blacklist{{template "webui/dialog_x"}}</p>
+    <div class="field">
+      <label for="monloader-blacklist-tag">Tag</label>
+      <input id="monloader-blacklist-tag" name="tag" type="text" required maxlength="512" autocomplete="off">
+      <small class="field-hint">Use the spelling that MonLoader should match.</small>
+    </div>
+    <fieldset>
+      <legend>Blacklists</legend>
+      <label class="blacklist-choice"><input type="checkbox" name="global"> All websites (global)<small data-blacklist-global-status></small></label>
+      <div data-blacklist-active hidden>
+        <p class="field-hint">Recently active sites</p>
+        <div data-blacklist-reached></div>
+      </div>
+      <details data-blacklist-other hidden>
+        <summary>Other configured sites</summary>
+        <div></div>
+      </details>
+    </fieldset>
+    <div data-blacklist-flash role="status" aria-live="polite"></div>
+    <button type="button" class="btn-sm" data-blacklist-retry hidden>Retry reading blacklists</button>
+    {{template "dialog_actions" dict "ID" "monloader-blacklist-dialog" "Submit" "Add to blacklist"}}
+  </form>
+</dialog>
+<script src="{{static "/static/monloader_blacklist.js"}}" defer></script>
+{{end}}

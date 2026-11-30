@@ -485,6 +485,8 @@ func (s *Server) registerRoutes(rt *routes) {
 	rt.read("POST /tags/global/check", s.makeTagsGlobalCheck)
 	rt.read("POST /tags/{id}/local", s.makeTagLocalPost)
 	rt.read("PATCH /tags/{id}/category", s.changeTagCategory)
+	rt.read("GET /internal/monloader/blacklist", s.monloaderBlacklist)
+	rt.read("POST /internal/monloader/blacklist", s.monloaderBlacklist)
 	rt.read("GET /tags/{id}/implications", s.implicationsDialogHandler)
 	rt.read("POST /tags/{id}/implications", s.addImplicationPost)
 	rt.read("POST /tags/{id}/implied-by", s.addImpliedByPost)

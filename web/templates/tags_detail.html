@@ -32,6 +32,7 @@
     <span class="field-hint" id="tag-detail-cat">{{.Tag.CategoryName}}</span>
     {{end}}
     <span class="tag-detail-actions">
+      {{if not .IsRating}}<button type="button" class="btn-sm" data-blacklist-tag="{{.Tag.Name}}">Add to MonLoader blacklist</button>{{end}}
       {{if .Tag.Rejected}}
       <button type="button" id="btn-detail-unreject" class="btn-sm" hx-post="/tags/{{.Tag.ID}}/unreject" hx-swap="none"
               title="Make the name a tag again: arrivals are kept from now on">Un-reject</button>

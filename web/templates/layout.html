@@ -6,6 +6,7 @@
   <script src="{{static "/static/shared/htmx.min.js"}}" defer></script>
   <script src="{{static "/static/shared/base.js"}}" defer></script>
   <script src="{{static "/static/main.js"}}" defer></script>
+  <link rel="stylesheet" href="{{static "/static/monloader_blacklist.css"}}">
 </head>
 <body data-gallery="{{.ActiveGallery}}">
   <div id="topbar">
@@ -353,6 +354,7 @@
     </div>
   </dialog>
   {{end}}{{end}}
+  {{template "partials/monloader_blacklist.html" .}}
 </body>
 </html>
 {{end}}

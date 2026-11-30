@@ -305,6 +305,7 @@
             <button class="btn-sm btn-danger btn-delete-tag"
                     title="{{if eq .CategoryName "rating"}}Remove this rating from every image. The rating itself stays.{{else if .Rejected}}Forget the name: it is no longer dropped on arrival{{else}}Delete this tag from every image{{end}}"
                     data-id="{{.ID}}" data-name="{{.Name}}" data-category="{{.CategoryName}}" data-rejected="{{if .Rejected}}1{{end}}" data-alias="{{if .IsAlias}}1{{end}}">{{if eq .CategoryName "rating"}}Clear{{else}}Delete{{end}}</button>
+            {{if ne .CategoryName "rating"}}{{template "blacklist_tag_trigger" .Name}}{{end}}
           </div>
         </td>
       </tr>

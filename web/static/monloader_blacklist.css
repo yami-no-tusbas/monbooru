@@ -1,0 +1,36 @@
+.tag-blacklist-trigger {
+  opacity: 0;
+  padding-inline: .35em;
+}
+
+.tag-entry:hover .tag-blacklist-trigger,
+.tag-entry:focus-within .tag-blacklist-trigger,
+.tag-actions:hover .tag-blacklist-trigger,
+.tag-actions:focus-within .tag-blacklist-trigger {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tag-blacklist-trigger { opacity: 1; }
+}
+
+#monloader-blacklist-dialog {
+  width: min(26rem, calc(100% - 2rem));
+}
+
+#monloader-blacklist-dialog fieldset {
+  margin-block: .75rem;
+  padding: .4rem .75rem .65rem;
+}
+
+#monloader-blacklist-dialog .blacklist-choice {
+  display: block;
+  margin-block: .35rem;
+}
+
+#monloader-blacklist-dialog .blacklist-choice small {
+  margin-inline-start: .45em;
+  opacity: .8;
+}
+
+#monloader-blacklist-dialog details { margin-block-start: .65rem; }

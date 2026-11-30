@@ -64,6 +64,7 @@
             {{with .ImpliedBy}}<span class="tag-entry-parents" title="implied by {{.}}">← {{.}}</span>{{end}}
             {{if .Marker}}<span class="tag-marker tag-marker-{{.MarkerKind}}"{{if .MarkerHint}} title="{{.MarkerHint}}"{{end}}>{{.Marker}}</span>{{end}}
             <span class="tag-count" title="{{.UsageCount}} images in the library with this tag">{{abbrevCount .UsageCount}}</span>
+            {{if and .TagID (ne .Category "rating")}}{{template "blacklist_tag_trigger" .TagName}}{{end}}
             {{if .Removable}}
             <button type="button" class="tag-entry-remove"
                     hx-delete="{{.RemoveURL}}"
